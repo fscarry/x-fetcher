@@ -1,0 +1,83 @@
+# X Fetcher 服务编排
+# 启动所有依赖服务：Redis + Meilisearch
+
+version: "3.8"
+
+services:
+  # Redis - 任务队列和缓存
+  redis:
+    image: redis:7-alpine
+    container_name: xfetcher_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - xfetcher_network
+
+  # Meilisearch - 全文搜索引擎
+  meilisearch:
+    image: getmeili/meilisearch:v1.6
+    container_name: xfetcher_meilisearch
+    ports:
+      - "7700:7700"
+    volumes:
+      - meilisearch_data:/meili_data
+    environment:
+      - MEILI_MASTER_KEY=masterKey
+      - MEILI_NO_ANALYTICS=true
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:7700/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - xfetcher_network
+
+  # Celery Worker - 后台任务处理（可选）
+  # 取消注释以启用
+  # worker:
+  #   build: .
+  #   container_name: xfetcher_worker
+  #   command: celery -A x_fetcher.core.tasks worker --loglevel=info -Q fetch,process,index -c 2
+  #   volumes:
+  #     - ./:/app
+  #     - ./knowledge.db:/app/knowledge.db
+  #   environment:
+  #     - REDIS_URL=redis://redis:6379/0
+  #     - MEILISEARCH_URL=http://meilisearch:7700
+  #     - MEILISEARCH_KEY=masterKey
+  #   depends_on:
+  #     - redis
+  #     - meilisearch
+  #   networks:
+  #     - xfetcher_network
+
+  # Flower - Celery 监控面板（可选）
+  # 取消注释以启用
+  # flower:
+  #   build: .
+  #   container_name: xfetcher_flower
+  #   command: celery -A x_fetcher.core.tasks flower --port=5555
+  #   ports:
+  #     - "5555:5555"
+  #   environment:
+  #     - REDIS_URL=redis://redis:6379/0
+  #   depends_on:
+  #     - redis
+  #   networks:
+  #     - xfetcher_network
+
+volumes:
+  redis_data:
+  meilisearch_data:
+
+networks:
+  xfetcher_network:
+    driver: bridge

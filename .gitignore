@@ -23,3 +23,23 @@ wheels/
 env/
 venv/
 .DS_Store
+
+# Project specific
+knowledge.db
+*.db
+.env.local
+.env.*.local
+session.*
+test_output/
+my_bookmarks/
+output/
+archive/bookmarks/
+.claude/
+plans/
+*.session
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
